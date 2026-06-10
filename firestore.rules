@@ -1,0 +1,159 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper: Is the user signed in
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Helper: Validate document IDs to prevent injection or bandwidth attacks
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // Schema Validation Helpers
+    function isValidSession(data) {
+      return data.keys().hasAll(['id', 'title', 'courseName', 'sessionCode', 'sessionLink', 'createdBy', 'code', 'teacherId', 'createdAt', 'status', 'q1', 'q2', 'q3', 'q4', 'q5', 'q6'])
+        && (data.keys().size() == 16 || (data.keys().size() == 17 && data.keys().hasAll(['date'])))
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && data.title is string && data.title.size() <= 150
+        && data.courseName is string && data.courseName.size() <= 150
+        && data.sessionCode is string && data.sessionCode.size() == 6
+        && data.sessionLink is string && data.sessionLink.size() <= 500
+        && data.createdBy is string && data.createdBy.size() <= 128
+        && data.code is string && data.code.size() == 6
+        && data.teacherId is string && data.teacherId.size() <= 128
+        && data.status is string && (data.status == 'active' || data.status == 'closed' || data.status == 'open')
+        && data.q1 is string && data.q1.size() <= 1000
+        && data.q2 is string && data.q2.size() <= 1000
+        && data.q3 is string && data.q3.size() <= 1000
+        && data.q4 is string && data.q4.size() <= 1000
+        && data.q5 is string && data.q5.size() <= 1000
+        && data.q6 is string && data.q6.size() <= 1000
+        && (!data.keys().hasAll(['date']) || (data.date is string && data.date.size() <= 100));
+    }
+
+    function isValidResponse(data) {
+      return data.keys().hasAll(['sessionId', 'studentName', 'studentId', 'r1', 'r2', 'r3', 'r4', 'r5', 'r6', 'createdAt', 'studentUid', 'studentEmail', 'learned', 'confused', 'application', 'confidence', 'submittedAt'])
+        && data.keys().size() == 17
+        && data.sessionId is string && data.sessionId.size() <= 128
+        && data.studentUid is string && data.studentUid.size() <= 128
+        && data.studentEmail is string && data.studentEmail.size() <= 150
+        && data.studentName is string && data.studentName.size() <= 100
+        && data.studentId is string && data.studentId.size() <= 50
+        && data.learned is string && data.learned.size() >= 10 && data.learned.size() <= 5000
+        && data.confused is string && data.confused.size() >= 10 && data.confused.size() <= 5000
+        && data.application is string && data.application.size() >= 10 && data.application.size() <= 5000
+        && data.confidence is int && data.confidence >= 1 && data.confidence <= 5
+        && data.r1 is string && data.r1.size() <= 5000
+        && data.r2 is string && data.r2.size() <= 5000
+        && data.r3 is string && data.r3.size() <= 5000
+        && data.r4 is int && data.r4 >= 1 && data.r4 <= 5
+        && data.r5 is int && data.r5 >= 1 && data.r5 <= 5
+        && data.r6 is string && data.r6.size() <= 5000;
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt'])
+        && data.keys().size() == 5
+        && data.uid is string && data.uid.size() <= 128
+        && data.email is string && data.email.size() <= 150
+        && data.displayName is string && data.displayName.size() <= 150
+        && data.role is string && (data.role == 'instructor' || data.role == 'student');
+    }
+
+    // Capture state helpers
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Master Catch-All Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // USERS COLLECTION
+    // อ่าน: เฉพาะ owner | เขียน: เฉพาะ owner
+    match /users/{userId} {
+      allow read: if isSignedIn() && request.auth.uid == userId;
+      allow create: if isSignedIn()
+        && request.auth.uid == userId
+        && isValidUser(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn()
+        && request.auth.uid == userId
+        && isValidUser(incoming())
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if false;
+    }
+
+    // SESSIONS COLLECTION
+    match /sessions/{sessionId} {
+      // อ่าน: authenticated (Allowed single document lookup for checking details or joining)
+      allow get: if isValidId(sessionId) && isSignedIn();
+
+      // อาจารย์เห็นเฉพาะคาบตัวเอง (Only physical creator can list their own items)
+      allow list: if isSignedIn() 
+        && (resource.data.teacherId == request.auth.uid || resource.data.createdBy == request.auth.uid);
+
+      // สร้าง: เฉพาะ instructor (Authenticated, verified and must have DB role as instructor)
+      allow create: if isSignedIn()
+        && isValidId(sessionId)
+        && isValidSession(incoming())
+        && (incoming().teacherId == request.auth.uid || incoming().createdBy == request.auth.uid)
+        && incoming().createdAt == request.time
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'instructor';
+
+      // แก้ไข: เฉพาะ createdBy (Only owner of the session can edit settings)
+      allow update: if isSignedIn()
+        && isValidId(sessionId)
+        && (existing().teacherId == request.auth.uid || existing().createdBy == request.auth.uid)
+        && isValidSession(incoming())
+        && incoming().teacherId == existing().teacherId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && (
+          incoming().diff(existing()).affectedKeys().hasAny(['title', 'status', 'q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'date'])
+        );
+
+      // ลบ: ปิดไว้ (Completely disabled by specification)
+      allow delete: if false;
+
+      // SUB-COLLECTION RESPONSES
+      match /responses/{responseId} {
+        // อ่าน: เฉพาะเจ้าของ session (Only head teacher/creator gets list; students can only get their single response)
+        allow get: if isSignedIn() && (
+          get(/databases/$(database)/documents/sessions/$(sessionId)).data.teacherId == request.auth.uid
+          || get(/databases/$(database)/documents/sessions/$(sessionId)).data.createdBy == request.auth.uid
+          || (resource != null && resource.data.studentUid == request.auth.uid)
+        );
+
+        allow list: if isSignedIn() && (
+          get(/databases/$(database)/documents/sessions/$(sessionId)).data.teacherId == request.auth.uid
+          || get(/databases/$(database)/documents/sessions/$(sessionId)).data.createdBy == request.auth.uid
+        );
+
+        // สร้าง: เฉพาะ student (With security-enforced unique responseId mapped to studentUid)
+        allow create: if isSignedIn()
+          && isValidId(responseId)
+          && responseId == incoming().studentUid
+          && incoming().studentUid == request.auth.uid
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'student'
+          && isValidResponse(incoming())
+          && incoming().sessionId == sessionId
+          && incoming().createdAt == request.time
+          && incoming().submittedAt == request.time
+          && (get(/databases/$(database)/documents/sessions/$(sessionId)).data.status == 'active' || get(/databases/$(database)/documents/sessions/$(sessionId)).data.status == 'open');
+
+        // แก้ไข: ห้าม | ลบ: ห้าม
+        allow update, delete: if false;
+      }
+    }
+  }
+}

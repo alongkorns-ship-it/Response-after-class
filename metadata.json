@@ -1,0 +1,6 @@
+{
+  "name": "ประเมินผลการเรียนรู้",
+  "description": "ระบบสะท้อนผลหลังเรียน (Reflection After Class) เพื่อให้อาจารย์เข้าใจจุดเรียนรู้และข้อติดขัดของนักศึกษาในแต่ละคาบเรียน",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

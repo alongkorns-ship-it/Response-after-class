@@ -1,0 +1,82 @@
+{
+  "entities": {
+    "Session": {
+      "title": "Session",
+      "description": "คาบเรียนสำหรับการประเมินสะท้อนผล",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string", "description": "ชื่อคาบเรียน" },
+        "courseName": { "type": "string", "description": "ชื่อวิชา/รายวิชา" },
+        "sessionCode": { "type": "string", "description": "รหัสเข้าเรียนแบบสั้น 6 หลัก" },
+        "sessionLink": { "type": "string", "description": "ลิงก์ตอบแบบประเมินสำหรับแชร์" },
+        "createdBy": { "type": "string", "description": "UID ของผู้สร้างคาบเรียน" },
+        "code": { "type": "string", "description": "รหัสเข้าห้องเรียน 6 หลัก (แบบเดิม)" },
+        "teacherId": { "type": "string", "description": "รหัสของศาสตราจารย์/อาจารย์ผู้สอน (แบบเดิม)" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["active", "closed", "open"] },
+        "q1": { "type": "string", "description": "คำถามที่ 1: วันนี้เรียนรู้อะไรบ้าง" },
+        "q2": { "type": "string", "description": "คำถามที่ 2: มีปัญหาหรือเรื่องใดที่ติดขัด" },
+        "q3": { "type": "string", "description": "คำถามที่ 3: อยากให้ผู้สอนช่วยเหลือเพิ่มเติมในจุดใด" },
+        "q4": { "type": "string", "description": "คำถามที่ 4: คะแนนความเข้าใจ" },
+        "q5": { "type": "string", "description": "คำถามที่ 5: คะแนนความน่าสนใจ" },
+        "q6": { "type": "string", "description": "คำถามที่ 6: หัวข้อคำอธิบายเพิ่มเติม" },
+        "date": { "type": "string", "description": "วันที่จัดคาบเรียน" }
+      },
+      "required": ["id", "title", "courseName", "sessionCode", "sessionLink", "createdBy", "code", "teacherId", "createdAt", "status", "q1", "q2", "q3", "q4", "q5", "q6"]
+    },
+    "Response": {
+      "title": "Response",
+      "description": "การบันทึกการเรียนรู้และการสะท้อนฝั่งของนักศึกษา",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "sessionId": { "type": "string", "description": "รหัสคาบเรียนอ้างอิง" },
+        "studentUid": { "type": "string", "description": "UID ของนักศึกษา" },
+        "studentEmail": { "type": "string", "description": "อีเมลของนักศึกษา" },
+        "studentName": { "type": "string", "description": "ชื่อ/นามสมมติของนักเรียน" },
+        "studentId": { "type": "string", "description": "รหัสนักศึกษา (เลือกระบุหรือไม่ระบุก็ได้)" },
+        "learned": { "type": "string", "description": "สิ่งที่เรียนรู้วันนี้" },
+        "confused": { "type": "string", "description": "เรื่องที่ยังติดขัดหรือสงสัย" },
+        "application": { "type": "string", "description": "การประยุกต์ใช้ในธุรกิจหรือชีวิตจริง" },
+        "confidence": { "type": "integer", "description": "ระดับความมั่นใจ 1-5" },
+        "submittedAt": { "type": "string", "format": "date-time" },
+        "r1": { "type": "string", "description": "คำตอบข้อที่ 1" },
+        "r2": { "type": "string", "description": "คำตอบข้อที่ 2" },
+        "r3": { "type": "string", "description": "คำตอบข้อที่ 3" },
+        "r4": { "type": "integer", "description": "คะแนนความเข้าใจหมวดหมู่ 1-5" },
+        "r5": { "type": "integer", "description": "คะแนนความน่าสนใจหมวดหมู่ 1-5" },
+        "r6": { "type": "string", "description": "คำตอบข้อที่ 6" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sessionId", "studentUid", "studentEmail", "studentName", "learned", "confused", "application", "confidence", "submittedAt", "r1", "r2", "r3", "r4", "r5", "r6", "createdAt"]
+    },
+    "User": {
+      "title": "User",
+      "description": "เอกลักษณ์สิทธิ์ผู้ใช้งานระบบ",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase UID ของผู้ใช้" },
+        "email": { "type": "string", "description": "ที่อยู่อีเมลจริง" },
+        "displayName": { "type": "string", "description": "ชื่อเต็มหรือชื่อแสดงตัวตน" },
+        "role": { "type": "string", "enum": ["instructor", "student"], "description": "บทบาทผู้ใช้งานระบบ" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "วันเวลาลงทะเบียนบัญชี" }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "User",
+      "description": "ประวัติสิทธิการเข้าใช้งานระบบ"
+    },
+    "sessions/{sessionId}": {
+      "schema": "Session",
+      "description": "ข้อมูลคาบเรียนสะท้อนผล"
+    },
+    "sessions/{sessionId}/responses/{responseId}": {
+      "schema": "Response",
+      "description": "รายการคำตอบสะท้อนผลที่ส่งโดยนักศึกษา"
+    }
+  }
+}
